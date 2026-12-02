@@ -165,6 +165,15 @@ private struct SettingsTab: View {
                         Text("ガラス").tag(GlassStyle.regular); Text("クリア").tag(GlassStyle.clear); Text("ダーク").tag(GlassStyle.dark)
                     }.segmented()
                 }
+                Row("キャラクターだけ表示") { Toggle("", isOn: $settings.compactWidget).switchStyle() }
+                Text("ウィジェットの右上のボタン（マウスを乗せると出ます）を1回押しても切り替わります")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(.tertiary)
+                Row("キャラクターのデザイン") {
+                    Picker("", selection: $settings.characterDesign) {
+                        ForEach(CharacterDesign.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }.segmented()
+                }
                 Row("作業風景") { Toggle("", isOn: $settings.showWorkScene).switchStyle() }
                 if settings.showWorkScene {
                     Row("作業風景の動き") {
@@ -172,6 +181,7 @@ private struct SettingsTab: View {
                             ForEach(WorkSceneStyle.allCases, id: \.self) { Text($0.label).tag($0) }
                         }.segmented()
                     }
+                    Row("光の粒子（作業中）") { Toggle("", isOn: $settings.lightParticles).switchStyle() }
                     Row("ChatGPT アプリの作業も検知") { Toggle("", isOn: $settings.detectChatGPTApp).switchStyle() }
                     if settings.detectChatGPTApp { ChatGPTAccessRow() }
                 }

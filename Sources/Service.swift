@@ -454,8 +454,8 @@ enum MenuBarMode: String, CaseIterable { case character, characterNumbers, iconO
     /// The pixel mascot is Claude's, so these styles always show Claude.
     var isCharacter: Bool { self == .character || self == .characterNumbers }
 }
-enum WorkSceneStyle: String, CaseIterable { case desk, laptop
-    var label: String { self == .desk ? "片手で入力" : "ノートPC" }
+enum WorkSceneStyle: String, CaseIterable { case desk, laptop, studio
+    var label: String { ["desk": "片手で入力", "laptop": "ノートPC", "studio": "PCデスク"][rawValue]! }
 }
 enum CharacterColor: String, CaseIterable { case level, claude
     var label: String { self == .level ? "使用率で変化（色の段階は設定で編集）" : "Claude オレンジ（90% 以上で赤）" }
@@ -484,6 +484,13 @@ final class Settings: ObservableObject {
     /// The weekly breakdown and credits change rarely, so the widget leaves them to the panel by default.
     @Published var showWidgetDetails: Bool { didSet { d.set(showWidgetDetails, forKey: "showWidgetDetails") } }
     @Published var workSceneStyle: WorkSceneStyle { didSet { d.set(workSceneStyle.rawValue, forKey: "workSceneStyle") } }
+    /// Show only the two characters (one click on the widget's corner button toggles it).
+    @Published var compactWidget: Bool { didSet { d.set(compactWidget, forKey: "compactWidget") } }
+    /// Soft light streaming between the screen and the character while it types.
+    @Published var lightParticles: Bool { didSet { d.set(lightParticles, forKey: "lightParticles") } }
+    @Published var characterDesign: CharacterDesign {
+        didSet { d.set(characterDesign.rawValue, forKey: "characterDesign"); CharacterDesign.current = characterDesign }
+    }
     /// Also watch the ChatGPT app (ChatGPT Work, cloud chats) through Accessibility.
     @Published var detectChatGPTApp: Bool { didSet { d.set(detectChatGPTApp, forKey: "detectChatGPTApp") } }
     /// The Claude character's colour steps (editable in the panel).
@@ -540,7 +547,7 @@ final class Settings: ObservableObject {
     }
 
     init() {
-        d.register(defaults: ["widgetZoom": 1.0, "showWidget": true, "showWorkScene": true, "showWidgetDetails": false, "widgetSize": "medium", "placement": "desktop",
+        d.register(defaults: ["compactWidget": false, "lightParticles": true, "characterDesign": "classic", "widgetZoom": 1.0, "showWidget": true, "showWorkScene": true, "showWidgetDetails": false, "widgetSize": "medium", "placement": "desktop",
                               "displayMode": "used", "glassStyle": "regular", "menuBarMode": "session",
                               "intervalMinutes": 5, "autoCLIRefresh": true, "providers": "both", "colorMode": "level",
                               "menuBarClaudeOnly": true, "characterColor": "level"])
@@ -548,6 +555,11 @@ final class Settings: ObservableObject {
         showWorkScene = d.bool(forKey: "showWorkScene")
         showWidgetDetails = d.bool(forKey: "showWidgetDetails")
         workSceneStyle = WorkSceneStyle(rawValue: d.string(forKey: "workSceneStyle") ?? "") ?? .desk
+        compactWidget = d.bool(forKey: "compactWidget")
+        lightParticles = d.bool(forKey: "lightParticles")
+        let design = CharacterDesign(rawValue: d.string(forKey: "characterDesign") ?? "") ?? .classic
+        characterDesign = design
+        CharacterDesign.current = design
         detectChatGPTApp = d.bool(forKey: "detectChatGPTApp")
         let steps = d.data(forKey: "characterSteps").flatMap { try? JSONDecoder().decode([CharacterStep].self, from: $0) }
             ?? CharacterScale.defaults

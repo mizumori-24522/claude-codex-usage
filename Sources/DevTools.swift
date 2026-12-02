@@ -273,6 +273,22 @@ enum DevTools {
         }
         .padding(12).background(Color(hex: 0x22242A)).environment(\.colorScheme, .dark)
         write(styles, scale: 2, to: url.appendingPathComponent("styles.png"))
+        // Both character designs side by side, working at the computer desk (rendered one at a time,
+        // because drawing reads the design in use).
+        for design in CharacterDesign.allCases {
+            CharacterDesign.current = design
+            let row = HStack(spacing: 0) {
+                ForEach([WorkPhase.idle, .working, .waiting], id: \.self) { phase in
+                    WorkSceneFooter(providers: [.claude, .codex],
+                                    states: [.claude: activity(phase, since: now), .codex: activity(phase, since: now)],
+                                    style: .studio, previewDate: now.addingTimeInterval(0.4))
+                        .frame(width: 300)
+                }
+            }
+            .padding(12).background(Color(hex: 0x22242A)).environment(\.colorScheme, .dark)
+            write(row, scale: 2, to: url.appendingPathComponent("design-\(design.rawValue).png"))
+        }
+        CharacterDesign.current = Settings.shared.characterDesign
         // Reset tickets as the soonest expiry nears: plenty of time, within a week, within two days.
         let tickets = HStack(spacing: 0) {
             ForEach([20.0, 5, 1.5], id: \.self) { days in

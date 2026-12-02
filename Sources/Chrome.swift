@@ -46,6 +46,14 @@ final class DragHostingView<Content: View>: NSHostingView<Content> {
     var onResizeBegan: ((WidgetGrip.Corner) -> Void)?
     var onResize: ((CGFloat) -> Void)?
     var onResizeEnded: (() -> Void)?
+    /// The small button in the top-right corner: show only the characters, or everything.
+    var onToggleCompact: (() -> Void)?
+
+    private func inCompactButton(_ event: NSEvent) -> Bool {
+        let p = convert(event.locationInWindow, from: nil)
+        let nearTop = isFlipped ? p.y < bounds.minY + WidgetGrip.size : p.y > bounds.maxY - WidgetGrip.size
+        return nearTop && p.x > bounds.maxX - WidgetGrip.size
+    }
 
     private var resizeStart: (mouse: NSPoint, size: NSSize, corner: WidgetGrip.Corner)?
     private var tracking: NSTrackingArea?
@@ -84,6 +92,7 @@ final class DragHostingView<Content: View>: NSHostingView<Content> {
     override func mouseDown(with event: NSEvent) {
         onPress?()
         if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
+        if inCompactButton(event) { onToggleCompact?(); return }
         if let corner = grip(event), let window {
             resizeStart = (NSEvent.mouseLocation, window.frame.size, corner)
             WidgetHover.shared.resizing = true
@@ -203,6 +212,7 @@ final class WidgetController: NSObject {
         let host = DragHostingView(rootView: WidgetRoot(store: store, settings: settings))
         host.sizingOptions = [.intrinsicContentSize]
         host.onDoubleClick = { [weak self] in self?.store.refresh(manual: true) }
+        host.onToggleCompact = { [weak self] in self?.settings.compactWidget.toggle() }
         host.onResizeBegan = { [weak self] corner in
             self?.resizeStartZoom = self?.settings.widgetZoom
             self?.resizeCorner = corner
@@ -418,17 +428,8 @@ enum StatusIcon {
 
     // MARK: Pixel mascot
 
-    /// Claude Code's pixel character: `#` body, `o` eye.
-    static let clawd = ["..############..",
-                        "..############..",
-                        "..##o######o##..",
-                        "..##o######o##..",
-                        "################",
-                        "################",
-                        "..############..",
-                        "..############..",
-                        "...#.#....#.#...",
-                        "...#.#....#.#..."]
+    /// Claude's pixel character in the chosen design: `o` eye, anything else body.
+    static var clawd: [String] { CharacterSprites.rows(.claude) }
     // Three device pixels per cell on Retina; the taller head fits the 22-point menu bar.
     static let cell: CGFloat = 1.5
     static var characterSize: NSSize { NSSize(width: CGFloat(clawd[0].count) * cell, height: CGFloat(clawd.count) * cell) }

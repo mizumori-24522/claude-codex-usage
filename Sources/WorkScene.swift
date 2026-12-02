@@ -43,10 +43,12 @@ struct WorkSceneFooter: View {
     var previewDate: Date? = nil
     /// Free resets left per service, shown as 🎫 beside the character.
     var tickets: [Provider: ResetTickets] = [:]
+    var particles = true
+    var divider = true
 
     var body: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(.primary.opacity(0.08)).frame(height: 1)
+            if divider { Rectangle().fill(.primary.opacity(0.08)).frame(height: 1) }
             HStack(alignment: .top, spacing: compact ? 2 : 12) {
                 ForEach(providers) { provider in
                     WorkSceneTile(provider: provider,
@@ -54,7 +56,7 @@ struct WorkSceneFooter: View {
                                                                            detail: "作業状態をまだ検出していません", changedAt: .distantPast),
                                   tint: tints[provider] ?? (provider == .claude ? CharacterTint(Palette.claude) : .codex),
                                   style: style, compact: compact, previewDate: previewDate,
-                                  tickets: tickets[provider])
+                                  tickets: tickets[provider], particles: particles)
                     .frame(maxWidth: .infinity)
                 }
             }
@@ -74,6 +76,7 @@ private struct WorkSceneTile: View {
     var compact: Bool
     var previewDate: Date?
     var tickets: ResetTickets? = nil
+    var particles = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var visibility = SceneVisibility.shared
 
@@ -125,7 +128,8 @@ private struct WorkSceneTile: View {
                 TimelineView(WorkSceneSchedule(phase: activity.phase, changedAt: activity.changedAt,
                                               reducedMotion: reduceMotion || !visibility.visible,
                                               blinkOffset: provider == .claude ? 0 : 3,
-                                              waving: unseen != nil)) { clock in
+                                              waving: unseen != nil,
+                                              fluid: particles && style != .laptop)) { clock in
                     scene(at: clock.date)
                 }
             }
@@ -153,7 +157,8 @@ private struct WorkSceneTile: View {
                                 changedAt: activity.changedAt, reduceMotion: reduceMotion)
             } else {
                 PixelWorkbench(provider: provider, phase: activity.phase, tint: tint, unseen: unseen != nil, date: date,
-                               changedAt: activity.changedAt, reduceMotion: reduceMotion)
+                               changedAt: activity.changedAt, reduceMotion: reduceMotion,
+                               variant: style == .studio ? .studio : .desk, particles: particles)
             }
         }
             .frame(height: compact ? 36 : 60)
@@ -172,6 +177,8 @@ private struct WorkSceneSchedule: TimelineSchedule {
     var reducedMotion: Bool
     var blinkOffset: Double
     var waving = false
+    /// Light particles need a smoother clock than the typing beat.
+    var fluid = false
 
     func entries(from startDate: Date, mode: Mode) -> AnySequence<Date> {
         guard !reducedMotion, phase != .unknown || waving else { return AnySequence([startDate]) }
@@ -206,7 +213,8 @@ private struct WorkSceneSchedule: TimelineSchedule {
         }
         if phase == .working {
             // The typing beat of the original scene: one hand taps, the code on screen scrolls.
-            let step = mode == .lowFrequency ? PixelWorkbench.keystroke * 2 : PixelWorkbench.keystroke
+            let step = fluid ? (mode == .lowFrequency ? 0.3 : 0.16)
+                             : (mode == .lowFrequency ? PixelWorkbench.keystroke * 2 : PixelWorkbench.keystroke)
             return AnySequence {
                 var next = startDate
                 return AnyIterator<Date> {
@@ -245,6 +253,10 @@ struct PixelWorkbench: View {
     var date: Date
     var changedAt: Date
     var reduceMotion: Bool
+    enum Variant { case desk, studio }
+    /// `.desk`: the original small desk; `.studio`: a full computer desk with a chair and a tower PC.
+    var variant: Variant = .desk
+    var particles = false
     @Environment(\.colorScheme) private var colorScheme
 
     static let keystroke = 0.4   // unhurried: about 2.5 frames a second keeps the work scene light
@@ -264,17 +276,6 @@ struct PixelWorkbench: View {
         context.fill(Path(ellipseIn: rect.insetBy(dx: -0.6 * unit, dy: -0.6 * unit)), with: .color(.white.opacity(0.85)))
         context.fill(Path(ellipseIn: rect), with: .color(WorkSceneTileColors.blue))
     }
-
-    private static let claude = [
-        "..############..", "..############..", "..##o######o##..", "..##o######o##..",
-        "################", "################", "..############..", "..############..",
-        "...#.#....#.#...", "...#.#....#.#..."
-    ]
-    private static let codex = [
-        "..############..", ".##############.", ".##oooooooooo##.", ".##oooooooooo##.",
-        ".##oooooooooo##.", ".##############.", "################", "..############..",
-        "...##......##...", "...##......##..."
-    ]
 
     var body: some View {
         Canvas { context, size in
@@ -303,42 +304,74 @@ struct PixelWorkbench: View {
             }
 
             // The furniture and text never move, so animation does not shift the card.
-            pixel(1, 22, 34, 0.5, .primary.opacity(0.10))
-            pixel(17, 19, 18, 1, desk)
-            pixel(18, 20, 1, 2, desk)
-            pixel(33, 20, 1, 2, desk)
-            pixel(22, 8, 11, 9, desk)
-            pixel(23, 9, 9, 7, terminal)
-            pixel(20, 17, 14, 1, desk)
-            pixel(19, 18, 16, 1, desk)
-            pixel(22, 18, 9, 0.5, .primary.opacity(0.18))
+            let scr: CGRect
+            switch variant {
+            case .desk:
+                scr = CGRect(x: 23, y: 9, width: 9, height: 7)
+                pixel(1, 22, 34, 0.5, .primary.opacity(0.10))
+                pixel(17, 19, 18, 1, desk)
+                pixel(18, 20, 1, 2, desk)
+                pixel(33, 20, 1, 2, desk)
+                pixel(22, 8, 11, 9, desk)
+                pixel(23, 9, 9, 7, terminal)
+                pixel(20, 17, 14, 1, desk)
+                pixel(19, 18, 16, 1, desk)
+                pixel(22, 18, 9, 0.5, .primary.opacity(0.18))
+            case .studio:
+                // A computer desk: chair, desk top, monitor on a stand, keyboard, mug and a tower PC.
+                scr = CGRect(x: 22, y: 5, width: 11, height: 8)
+                let wood = dark ? Color(hex: 0x6B5A4B) : Color(hex: 0xB89878)
+                let woodEdge = dark ? Color(hex: 0x54463A) : Color(hex: 0x9C7C5E)
+                let metal = dark ? Color(hex: 0x8E95A1) : Color(hex: 0x6E7480)
+                let chair = dark ? Color(hex: 0x3A3F4B) : Color(hex: 0x5A6070)
+                pixel(0, 22, 36, 0.5, .primary.opacity(0.10))
+                pixel(0, 9, 1.5, 11, chair)                    // chair back
+                pixel(0, 19.5, 17, 1, chair)                   // seat
+                pixel(7.5, 20.5, 2, 1.5, chair)                // post
+                pixel(4, 21.5, 9, 0.5, chair)                  // base
+                pixel(17, 17, 19, 1, wood)                     // desk top
+                pixel(17, 18, 19, 0.5, woodEdge)
+                pixel(18, 18.5, 1, 3.5, woodEdge)
+                pixel(34, 18.5, 1, 3.5, woodEdge)
+                pixel(28, 18.5, 4, 3.5, metal)                 // tower PC
+                let led = working && !reduceMotion && frame % 2 == 0 ? tint.light : Color(hex: 0x5BD38A).opacity(0.7)
+                pixel(29, 19.5, 1, 0.5, led)
+                pixel(21, 4, 13, 10, metal)                    // monitor
+                pixel(22, 5, 11, 8, terminal)
+                pixel(26.5, 14, 2, 2, metal)
+                pixel(25, 16, 5, 1, metal)
+                pixel(18, 16.5, 7, 0.5, .primary.opacity(0.35)) // keyboard
+                pixel(30.5, 16.4, 1.2, 0.6, .primary.opacity(0.35)) // mouse
+                pixel(32.5, 15, 1.5, 2, dark ? Color(hex: 0xE8D9C4) : Color(hex: 0xF4ECE0)) // mug
+            }
 
             // While working the screen breathes softly and spills a little light (from the laptop scene).
             if working {
                 let glow = reduceMotion ? 1.0 : 0.5 + 0.5 * sin(time * 2 * .pi / 1.6)
                 let light = tint.light
-                pixel(23, 9, 9, 7, light.opacity(0.10 + 0.14 * glow))
-                pixel(22, 7.5, 11, 0.5, light.opacity(0.22 * glow))
-                pixel(21.5, 8, 0.5, 9, light.opacity(0.16 * glow))
-                pixel(33, 8, 0.5, 9, light.opacity(0.16 * glow))
-                pixel(22, 17, 11, 0.5, light.opacity(0.24 * glow))
+                pixel(scr.minX, scr.minY, scr.width, scr.height, light.opacity(0.10 + 0.14 * glow))
+                pixel(scr.minX - 1, scr.minY - 1.5, scr.width + 2, 0.5, light.opacity(0.22 * glow))
+                pixel(scr.minX - 1.5, scr.minY - 1, 0.5, scr.height + 2, light.opacity(0.16 * glow))
+                pixel(scr.maxX + 1, scr.minY - 1, 0.5, scr.height + 2, light.opacity(0.16 * glow))
+                pixel(scr.minX - 1, scr.maxY + 1, scr.width + 2, 0.5, light.opacity(0.24 * glow))
             }
 
             let code = accent.opacity(working ? 0.85 : 0.36)
+            let sx = scr.minX, sy = scr.minY
             if phase == .finished {
-                pixel(26, 12, 1, 1, accent)
-                pixel(27, 13, 1, 1, accent)
-                pixel(28, 12, 1, 1, accent)
-                pixel(29, 11, 1, 1, accent)
+                pixel(sx + 3, sy + 3, 1, 1, accent)
+                pixel(sx + 4, sy + 4, 1, 1, accent)
+                pixel(sx + 5, sy + 3, 1, 1, accent)
+                pixel(sx + 6, sy + 2, 1, 1, accent)
             } else {
                 let scroll = working && !reduceMotion ? CGFloat(frame % 3) : 0
-                pixel(24, 10, 3 + scroll, 0.5, code)
-                pixel(24, 12, 5 - scroll, 0.5, code)
-                pixel(24, 14, 2, 0.5, code)
-                if working && (reduceMotion || frame % 4 < 2) { pixel(27, 14, 1, 0.5, accent) }
+                pixel(sx + 1, sy + 1, 3 + scroll, 0.5, code)
+                pixel(sx + 1, sy + 3, 5 - scroll, 0.5, code)
+                pixel(sx + 1, sy + 5, 2, 0.5, code)
+                if working && (reduceMotion || frame % 4 < 2) { pixel(sx + 4, sy + 5, 1, 0.5, accent) }
             }
 
-            let rows = provider == .claude ? Self.claude : Self.codex
+            let rows = CharacterSprites.rows(provider)
             let bodyColor = accent.opacity(phase == .unknown ? 0.48 : 1)
             let wave = Self.wave(at: time, unseen: unseen && !working, reduceMotion: reduceMotion)
             for (row, line) in rows.enumerated() {
@@ -347,6 +380,14 @@ struct PixelWorkbench: View {
                     if wave.active && (provider == .claude ? (row == 4 || row == 5) && column <= 1 : row == 6 && column == 0) { continue }
                     let x = CGFloat(column + 1), y = CGFloat(row + 11) - lift
                     pixel(x, y, 1, 1, bodyColor)
+                    if mark == "*" {
+                        // The spark on the new Claude's head twinkles softly.
+                        let twinkle = reduceMotion ? 1.0 : 0.7 + 0.3 * sin(time * 2 * .pi / 2.2)
+                        pixel(x, y, 1, 1, tint.light.opacity(twinkle))
+                        pixel(x - 0.5, y + 0.25, 2, 0.5, tint.light.opacity(0.45 * twinkle))
+                    } else if mark == "c" {
+                        pixel(x, y, 1, 1, CharacterSprites.cheek.opacity(phase == .unknown ? 0.3 : 0.75))
+                    }
                     if mark == "o" {
                         if provider == .claude {
                             if !blinking || row == 3 { pixel(x, y + (blinking ? 0.5 : 0), 1, blinking ? 0.5 : 1, Color(hex: 0x25201E)) }
@@ -381,6 +422,11 @@ struct PixelWorkbench: View {
                 pixel(17, 17 + hand, 2, 1, bodyColor)
                 pixel(20, 17 + (1 - hand), 2, 1, bodyColor)
             }
+            if working && particles && !reduceMotion {
+                LightParticles.draw(context, origin: origin, unit: unit, time: time,
+                                    screen: CGPoint(x: scr.midX - 1, y: scr.midY),
+                                    character: CGPoint(x: 9, y: 14 - lift), color: tint.light)
+            }
             if phase == .waiting {
                 pixel(17, 8, 1, 3, Self.amber)
                 pixel(17, 12, 1, 1, Self.amber)
@@ -406,20 +452,10 @@ struct LaptopWorkbench: View {
     @Environment(\.colorScheme) private var colorScheme
 
     // '#' body, 'S' shade (the far side, turned away), 'o' eye/face, 'A' the typing arm.
-    private static let claudeFront = [
-        "..############..", "..############..", "..##o######o##..", "..##o######o##..",
-        "################", "################", "..############..", "..############..",
-        "...#.#....#.#...", "...#.#....#.#..."
-    ]
     private static let claudeSide = [
         "...##########SS.", "...##########SS.", "...#o###o####SS.", "...#o###o####SS.",
         ".AA##########SS.", ".AA##########SS.", "...##########SS.", "...##########SS.",
         "....#.#..#.#.S..", "....#.#..#.#.S.."
-    ]
-    private static let codexFront = [
-        "..############..", ".##############.", ".##oooooooooo##.", ".##oooooooooo##.",
-        ".##oooooooooo##.", ".##############.", "################", "..############..",
-        "...##......##...", "...##......##..."
     ]
     private static let codexSide = [
         "...##########SS.", "..###########SS.", "..#ooooooo###SS.", "..#ooooooo###SS.",
@@ -493,8 +529,7 @@ struct LaptopWorkbench: View {
             let bob: CGFloat = tapDown ? 0.5 : 0
             let blinkTime = (time + (provider == .claude ? 0 : 3)).truncatingRemainder(dividingBy: 7)
             let blinking = !reduceMotion && !unknown && !typing && blinkTime >= 0 && blinkTime < 0.14
-            let rows = provider == .claude ? (typing ? Self.claudeSide : Self.claudeFront)
-                                           : (typing ? Self.codexSide : Self.codexFront)
+            let rows = typing ? (provider == .claude ? Self.claudeSide : Self.codexSide) : CharacterSprites.rows(provider)
             let wave = PixelWorkbench.wave(at: time, unseen: unseen && !typing, reduceMotion: reduceMotion)
             for (r, line) in rows.enumerated() {
                 for (c, mark) in line.enumerated() where mark != "." {

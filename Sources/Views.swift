@@ -933,16 +933,30 @@ struct WidgetRoot: View {
     @ObservedObject var hover = WidgetHover.shared
 
     var body: some View {
+        let compact = settings.compactWidget
         let contents = WidgetContents(items: store.states(settings), size: settings.widgetSize,
-                                      workStates: settings.showWorkScene ? activity.states : nil,
+                                      workStates: settings.showWorkScene || compact ? activity.states : nil,
                                       characterColor: settings.characterColor, showDetails: settings.showWidgetDetails,
-                                      sceneStyle: settings.workSceneStyle)
+                                      sceneStyle: settings.workSceneStyle, sceneOnly: compact,
+                                      particles: settings.lightParticles)
         Group {
             if abs(settings.widgetZoom - 1) < 0.001 { contents } else { contents.magnified(settings.widgetZoom) }
         }
         // Grips in both bottom corners, shown on hover, say the widget can be resized by dragging.
         .overlay(alignment: .bottomTrailing) { grip }
         .overlay(alignment: .bottomLeading) { grip.scaleEffect(x: -1) }
+        // One click here shows only the two characters, and again brings everything back.
+        .overlay(alignment: .topTrailing) {
+            Image(systemName: compact ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.secondary)
+                .frame(width: 18, height: 18)
+                .background(Circle().fill(.primary.opacity(0.10)))
+                .padding(4)
+                .opacity(hover.hovering ? 1 : 0)
+                .animation(.easeOut(duration: 0.15), value: hover.hovering)
+                .help(compact ? "全部表示する" : "キャラクターだけにする")
+        }
     }
 
     private var grip: some View {
@@ -976,6 +990,9 @@ struct WidgetContents: View {
     var characterColor: CharacterColor = .level
     var showDetails = false
     var sceneStyle: WorkSceneStyle = .desk
+    /// Only the two characters: for when screen space is tight or the widget gets in a screenshot.
+    var sceneOnly = false
+    var particles = true
     var previewDate: Date? = nil
 
     private var tints: [Provider: CharacterTint] {
@@ -990,19 +1007,22 @@ struct WidgetContents: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            usageCard
+            if !sceneOnly { usageCard }
             if let workStates {
                 if size == .large {
                     WorkSceneFooter(providers: items.map(\.provider), states: workStates, tints: tints,
-                                    style: sceneStyle, previewDate: previewDate, tickets: tickets)
-                        .frame(width: 344).magnified(WidgetSize.largeScale)
+                                    style: sceneStyle, previewDate: previewDate, tickets: tickets,
+                                    particles: particles, divider: !sceneOnly)
+                        .frame(width: sceneOnly ? 280 : 344).magnified(WidgetSize.largeScale)
                 } else {
                     WorkSceneFooter(providers: items.map(\.provider), states: workStates, tints: tints,
-                                    style: sceneStyle, compact: size == .small, previewDate: previewDate, tickets: tickets)
+                                    style: sceneStyle, compact: size == .small, previewDate: previewDate, tickets: tickets,
+                                    particles: particles, divider: !sceneOnly)
                 }
             }
         }
-        .frame(width: width)
+        .padding(.top, sceneOnly ? 10 : 0)
+        .frame(width: sceneOnly ? (size == .small ? 164 : 280 * (size == .large ? WidgetSize.largeScale : 1)) : width)
         .fixedSize(horizontal: false, vertical: true)
     }
 
