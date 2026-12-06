@@ -456,6 +456,8 @@ enum MenuBarMode: String, CaseIterable { case character, characterNumbers, iconO
 }
 enum WorkSceneStyle: String, CaseIterable { case desk, laptop, studio
     var label: String { ["desk": "片手で入力", "laptop": "ノートPC", "studio": "PCデスク"][rawValue]! }
+    /// Fits the narrow segmented control in the panel.
+    var shortLabel: String { ["desk": "片手", "laptop": "ノート", "studio": "デスク"][rawValue]! }
 }
 enum CharacterColor: String, CaseIterable { case level, claude
     var label: String { self == .level ? "使用率で変化（色の段階は設定で編集）" : "Claude オレンジ（90% 以上で赤）" }

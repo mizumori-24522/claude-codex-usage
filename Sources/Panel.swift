@@ -37,7 +37,9 @@ struct ControlPanel: View {
             case .settings:
                 // The settings list is long; scroll inside a fixed-height area so the panel stays on screen.
                 ScrollView(.vertical) {
+                    // Pin the width: the rows must fit the panel instead of widening it.
                     SettingsTab(settings: settings, raiseWidget: raiseWidget)
+                        .frame(width: ControlPanel.width)
                 }
                 .frame(height: 560)
             }
@@ -169,16 +171,16 @@ private struct SettingsTab: View {
                 Text("ウィジェットの右上のボタン（マウスを乗せると出ます）を1回押しても切り替わります")
                     .font(.system(size: 9.5))
                     .foregroundStyle(.tertiary)
-                Row("キャラクターのデザイン") {
+                Row("デザイン") {
                     Picker("", selection: $settings.characterDesign) {
                         ForEach(CharacterDesign.allCases, id: \.self) { Text($0.label).tag($0) }
                     }.segmented()
                 }
                 Row("作業風景") { Toggle("", isOn: $settings.showWorkScene).switchStyle() }
                 if settings.showWorkScene {
-                    Row("作業風景の動き") {
+                    Row("動き") {
                         Picker("", selection: $settings.workSceneStyle) {
-                            ForEach(WorkSceneStyle.allCases, id: \.self) { Text($0.label).tag($0) }
+                            ForEach(WorkSceneStyle.allCases, id: \.self) { Text($0.shortLabel).tag($0) }
                         }.segmented()
                     }
                     Row("光の粒子（作業中）") { Toggle("", isOn: $settings.lightParticles).switchStyle() }
@@ -472,8 +474,8 @@ private struct Row<Control: View>: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(label).font(.system(size: 12)).lineLimit(1).fixedSize()
-            Spacer(minLength: 8)
+            Text(label).font(.system(size: 12)).lineLimit(1).minimumScaleFactor(0.75).layoutPriority(1)
+            Spacer(minLength: 6)
             control
         }
         .frame(minHeight: 22)
@@ -502,6 +504,7 @@ private struct ColorLegend: View {
 }
 
 private extension View {
-    func segmented() -> some View { labelsHidden().pickerStyle(.segmented).fixedSize() }
+    /// Segmented choices take the room left beside the label rather than their ideal width.
+    func segmented() -> some View { labelsHidden().pickerStyle(.segmented).frame(maxWidth: 210) }
     func switchStyle() -> some View { labelsHidden().toggleStyle(.switch).controlSize(.mini) }
 }
