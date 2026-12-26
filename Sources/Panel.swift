@@ -505,6 +505,6 @@ private struct ColorLegend: View {
 
 private extension View {
     /// Segmented choices take the room left beside the label rather than their ideal width.
-    func segmented() -> some View { labelsHidden().pickerStyle(.segmented).frame(maxWidth: 210) }
+    func segmented() -> some View { labelsHidden().pickerStyle(.segmented).frame(maxWidth: 210, alignment: .trailing) }
     func switchStyle() -> some View { labelsHidden().toggleStyle(.switch).controlSize(.mini) }
 }
