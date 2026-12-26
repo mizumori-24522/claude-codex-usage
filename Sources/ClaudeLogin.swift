@@ -74,7 +74,7 @@ struct ClaudeLoginButton: View {
             }
             .controlSize(.small)
         } else {
-            Button(title) { login.start() }.controlSize(.small)
+            Button(title) { login.start() }.controlSize(.small).fixedSize()
         }
     }
 }

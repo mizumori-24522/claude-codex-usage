@@ -22,6 +22,8 @@
     <string>ja</string>
     <key>LSMinimumSystemVersion</key>
     <string>26.0</string>
+    <key>NSFileProviderDomainUsageDescription</key>
+    <string>Claude の使用量の数字を、iCloud Drive でほかの Mac と共有するために使います。</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSHighResolutionCapable</key>

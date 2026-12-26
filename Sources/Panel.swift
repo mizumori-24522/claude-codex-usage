@@ -251,6 +251,16 @@ private struct SettingsTab: View {
                     }.segmented()
                 }
                 Row("トークン切れを CLI で更新") { Toggle("", isOn: $settings.autoCLIRefresh).switchStyle() }
+                Row("Claude の数字を iCloud で共有") {
+                    Toggle("", isOn: $settings.shareViaICloud).switchStyle()
+                        .disabled(!SharedUsage.available)
+                        .onChange(of: settings.shareViaICloud) { store.sharingChanged() }
+                }
+                if !SharedUsage.available || settings.shareViaICloud {
+                    Text(SharedUsage.available ? "ほかの Mac でもオンにすると、ログインは1台で済みます" : "iCloud Drive をオンにすると使えます")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(.tertiary)
+                }
                 Row(claudeLoginLabel) { ClaudeLoginButton() }
                 ClaudeLoginHint()
                 Row("ログイン時に起動") {
@@ -266,6 +276,7 @@ private struct SettingsTab: View {
     }
 
     private var claudeLoginLabel: String {
+        if store[.claude].borrowed { return "Claude（別の Mac から表示中）" }
         guard let e = store[.claude].snapshot?.loginExpiresAt else { return "Claude のログイン" }
         return "Claude のログイン（\(Fmt.format(e, "M/d")) まで）"
     }

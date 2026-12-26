@@ -582,6 +582,7 @@ final class StatusController: NSObject, NSPopoverDelegate {
     private let settings: Settings
     private let widget: WidgetController
     private let popover = NSPopover()
+    private var clickMonitors: [Any] = []
 
     init(store: UsageStore, settings: Settings, widget: WidgetController) {
         self.store = store
@@ -697,7 +698,37 @@ final class StatusController: NSObject, NSPopoverDelegate {
         let edge: NSRectEdge = view is NSStatusBarButton ? .minY : .minX
         popover.show(relativeTo: view.bounds, of: view, preferredEdge: edge)
         popover.contentViewController?.view.window?.makeKey()
+        watchOutsideClicks()
     }
+
+    /// `.semitransient` keeps the panel open while other windows are clicked, and `.transient` would
+    /// also close it for the colour picker, so clicks outside are watched for here while it is open.
+    private func watchOutsideClicks() {
+        stopWatchingClicks()
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        // The desktop and other apps.
+        let others = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.popover.isShown else { return }
+                // The menu bar icon toggles the panel itself; closing here would make it reopen.
+                if let icon = self.item.button?.window?.frame, icon.contains(NSEvent.mouseLocation) { return }
+                self.popover.performClose(nil)
+            }
+        }
+        // Our own widget. A right-click there opens the panel, so only left clicks count.
+        let own = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            if event.window is WidgetPanel, !event.modifierFlags.contains(.control) { self?.popover.performClose(nil) }
+            return event
+        }
+        clickMonitors = [others, own].compactMap { $0 }
+    }
+
+    private func stopWatchingClicks() {
+        clickMonitors.forEach(NSEvent.removeMonitor)
+        clickMonitors = []
+    }
+
+    func popoverDidClose(_ notification: Notification) { stopWatchingClicks() }
 }
 
 // MARK: - App

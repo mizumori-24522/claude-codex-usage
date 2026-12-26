@@ -290,6 +290,8 @@ struct ProviderStatus: Equatable {
     var softError = false
     /// The service turned the login down (or there is none), so only logging in again helps.
     var needsLogin = false
+    /// The numbers came from another of the user's Macs, because this one is not logged in.
+    var borrowed = false
 }
 
 @MainActor
@@ -380,6 +382,21 @@ final class UsageStore: ObservableObject {
         refresh(.claude, manual: true)
     }
 
+    private func share(_ s: UsageSnapshot) {
+        Task.detached { try? SharedUsage.current.write(s) }
+    }
+
+    /// Sharing was switched on or off in the panel.
+    func sharingChanged() {
+        if Settings.shared.shareViaICloud {
+            let st = self[.claude]
+            if let s = st.snapshot, st.error == nil, !st.borrowed { share(s) }
+        } else {
+            Task.detached { SharedUsage.current.removeOwn() }
+        }
+        if self[.claude].needsLogin || self[.claude].borrowed { refreshAfterLogin() }
+    }
+
     /// `--offline`: show the cached numbers without contacting any service (used for screenshots).
     static var offline = false
 
@@ -406,13 +423,14 @@ final class UsageStore: ObservableObject {
             }
 
             var st = self[p]
-            st.loading = false
             switch result {
             case .success(let s):
                 st.snapshot = s
                 st.error = nil
                 st.softError = false
                 st.needsLogin = false
+                st.borrowed = false
+                if p == .claude, Settings.shared.shareViaICloud { share(s) }
                 rateLimitedUntil[p] = nil
                 if let d = try? JSONEncoder().encode(s) { UserDefaults.standard.set(d, forKey: Self.cacheKey(p)) }
             case .failure(let e):
@@ -433,7 +451,19 @@ final class UsageStore: ObservableObject {
                     st.error = (e as? LocalizedError)?.errorDescription ?? e.localizedDescription
                     st.softError = false
                 }
+                if p == .claude, st.needsLogin {
+                    st.borrowed = false
+                    if Settings.shared.shareViaICloud,
+                       let s = await Task.detached(operation: { SharedUsage.current.newestFromOthers() }).value,
+                       s.fetchedAt >= st.snapshot?.fetchedAt ?? .distantPast {
+                        st.snapshot = s
+                        st.error = nil
+                        st.needsLogin = false
+                        st.borrowed = true
+                    }
+                }
             }
+            st.loading = false
             status[p] = st
             now = Date()
         }
@@ -533,6 +563,8 @@ final class Settings: ObservableObject {
     @Published var menuBarMode: MenuBarMode { didSet { d.set(menuBarMode.rawValue, forKey: "menuBarMode") } }
     @Published var intervalMinutes: Int    { didSet { d.set(intervalMinutes, forKey: "intervalMinutes") } }
     @Published var autoCLIRefresh: Bool    { didSet { d.set(autoCLIRefresh, forKey: "autoCLIRefresh") } }
+    /// Share Claude's numbers (not the login) with the user's other Macs.
+    @Published var shareViaICloud: Bool    { didSet { d.set(shareViaICloud, forKey: "shareViaICloud") } }
     @Published var providerSelection: ProviderSelection { didSet { d.set(providerSelection.rawValue, forKey: "providers") } }
     @Published var colorMode: ColorMode    { didSet { d.set(colorMode.rawValue, forKey: "colorMode") } }
     @Published var menuBarClaudeOnly: Bool { didSet { d.set(menuBarClaudeOnly, forKey: "menuBarClaudeOnly") } }
@@ -596,6 +628,7 @@ final class Settings: ObservableObject {
         menuBarMode = MenuBarMode(rawValue: d.string(forKey: "menuBarMode") ?? "") ?? .session
         intervalMinutes = max(2, d.integer(forKey: "intervalMinutes"))
         autoCLIRefresh = d.bool(forKey: "autoCLIRefresh")
+        shareViaICloud = d.bool(forKey: "shareViaICloud")
         providerSelection = ProviderSelection(rawValue: d.string(forKey: "providers") ?? "") ?? .both
         colorMode = ColorMode(rawValue: d.string(forKey: "colorMode") ?? "") ?? .level
         menuBarClaudeOnly = d.bool(forKey: "menuBarClaudeOnly")
