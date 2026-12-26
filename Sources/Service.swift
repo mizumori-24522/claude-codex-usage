@@ -288,6 +288,8 @@ struct ProviderStatus: Equatable {
     var loading = false
     /// A temporary condition (e.g. the server asked us to slow down); the numbers shown are still good.
     var softError = false
+    /// The service turned the login down (or there is none), so only logging in again helps.
+    var needsLogin = false
 }
 
 @MainActor
@@ -364,6 +366,20 @@ final class UsageStore: ObservableObject {
         for p in Settings.shared.activeProviders { refresh(p, manual: manual) }
     }
 
+    /// Claude's login is gone or runs out within three days.
+    var claudeNeedsLogin: Bool {
+        let s = self[.claude]
+        if s.needsLogin { return true }
+        return s.snapshot?.loginExpiresAt.map { $0.timeIntervalSince(now) < 3 * 86400 } ?? false
+    }
+
+    /// A new login was just stored: fetch right away, whatever the last attempt said.
+    func refreshAfterLogin() {
+        lastAttempt[.claude] = nil
+        lastCLIRefresh = nil
+        refresh(.claude, manual: true)
+    }
+
     /// `--offline`: show the cached numbers without contacting any service (used for screenshots).
     static var offline = false
 
@@ -396,9 +412,14 @@ final class UsageStore: ObservableObject {
                 st.snapshot = s
                 st.error = nil
                 st.softError = false
+                st.needsLogin = false
                 rateLimitedUntil[p] = nil
                 if let d = try? JSONEncoder().encode(s) { UserDefaults.standard.set(d, forKey: Self.cacheKey(p)) }
             case .failure(let e):
+                switch e {
+                case GaugeError.noCredentials, GaugeError.unauthorized, GaugeError.cliFailed: st.needsLogin = true
+                default: break
+                }
                 if case GaugeError.rateLimited(let after) = e {
                     let wait = min(max(after ?? 600, 60), 1800)
                     let until = Date().addingTimeInterval(wait)

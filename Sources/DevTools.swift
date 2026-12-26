@@ -436,19 +436,48 @@ enum ArrayBuilder {
     static func buildArray(_ parts: [[AnyView]]) -> [AnyView] { parts.flatMap { $0 } }
 }
 
+/// The two characters side by side under a usage gauge. Drawn only while building (`--icon`), so the
+/// pictures are read from the source folder and are not shipped inside the app.
 struct AppIconView: View {
+    enum Pose: String { case wave, laptop }
+    /// Which pictures in Resources/icon to use: `<character>-<pose>.png`.
+    static let pose = Pose.wave
+
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 186, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: 0x34302D), Color(hex: 0x171514)], startPoint: .top, endPoint: .bottom))
-                .overlay(RoundedRectangle(cornerRadius: 186, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 4))
+                .fill(LinearGradient(colors: [Color(hex: 0xFFF9EF), Color(hex: 0xF6DFC8)], startPoint: .top, endPoint: .bottom))
                 .frame(width: 824, height: 824)
                 .shadow(color: .black.opacity(0.35), radius: 18, y: 10)
-            RingGauge(progress: 0.68, lineWidth: 70, colors: Palette.green).frame(width: 610, height: 610)
-            RingGauge(progress: 0.4, lineWidth: 70, colors: Palette.sky).frame(width: 450, height: 450)
-            ClaudeSpark().frame(width: 200, height: 200)
+            arc(radius: 352, progress: 0.7, color: Color(hex: 0x4CC38A))
+            arc(radius: 288, progress: 0.45, color: Color(hex: 0x4DB2F0))
+            character("codex", right: 880)
+            character("claude", left: 140)
         }
         .frame(width: 1024, height: 1024)
+    }
+
+    /// Half a ring, filled from the left.
+    private func arc(radius: CGFloat, progress: CGFloat, color: Color) -> some View {
+        let style = StrokeStyle(lineWidth: 46, lineCap: .round)
+        return ZStack {
+            Circle().trim(from: 0.5, to: 1).stroke(Color.black.opacity(0.08), style: style)
+            Circle().trim(from: 0.5, to: 0.5 + progress / 2).stroke(color, style: style)
+        }
+        .frame(width: radius * 2, height: radius * 2)
+        .position(x: 512, y: 614)
+    }
+
+    /// Stands a character on the common ground line, against the given left or right edge.
+    @ViewBuilder
+    private func character(_ name: String, left: CGFloat? = nil, right: CGFloat? = nil) -> some View {
+        let path = "Resources/icon/\(name)-\(Self.pose.rawValue).png"
+        if let image = NSImage(contentsOfFile: path), let rep = image.representations.first {
+            let scale: CGFloat = name == "claude" ? 390 / CGFloat(rep.pixelsWide) : 330 / 180
+            let w = CGFloat(rep.pixelsWide) * scale, h = CGFloat(rep.pixelsHigh) * scale
+            Image(nsImage: image).resizable().interpolation(.high)
+                .frame(width: w, height: h)
+                .position(x: left.map { $0 + w / 2 } ?? (right ?? 1024) - w / 2, y: 809 - h / 2)
+        }
     }
 }

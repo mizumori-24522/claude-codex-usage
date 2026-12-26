@@ -661,7 +661,7 @@ struct ProviderExtras: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Claude CLI のログイン期限: \(Fmt.format(e, "M/d H:mm"))")
                             .font(.system(size: 11, weight: .semibold))
-                        Text("ターミナルで claude auth login を実行すると延長されます")
+                        Text("メニューバーのパネルの「ログインを更新」で延長できます")
                             .font(.system(size: 10))
                             .foregroundStyle(.secondary)
                     }

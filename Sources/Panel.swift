@@ -38,7 +38,7 @@ struct ControlPanel: View {
                 // The settings list is long; scroll inside a fixed-height area so the panel stays on screen.
                 ScrollView(.vertical) {
                     // Pin the width: the rows must fit the panel instead of widening it.
-                    SettingsTab(settings: settings, raiseWidget: raiseWidget)
+                    SettingsTab(store: store, settings: settings, raiseWidget: raiseWidget)
                         .frame(width: ControlPanel.width)
                 }
                 .frame(height: 560)
@@ -72,6 +72,9 @@ private struct UsageTab: View {
         VStack(alignment: .leading, spacing: 0) {
             LargeCard(items: store.states(settings), width: ControlPanel.width, padding: 14)
             if settings.providerSelection.providers.contains(.claude) {
+                ClaudeLoginBanner(store: store)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 8)
                 ClaudeTicketStepper(settings: settings)
                     .padding(.horizontal, 14)
                     .padding(.bottom, 10)
@@ -127,6 +130,7 @@ final class LoginItemState: ObservableObject {
 }
 
 private struct SettingsTab: View {
+    @ObservedObject var store: UsageStore
     @ObservedObject var settings: Settings
     var raiseWidget: () -> Void
     @StateObject private var login = LoginItemState()
@@ -247,6 +251,8 @@ private struct SettingsTab: View {
                     }.segmented()
                 }
                 Row("トークン切れを CLI で更新") { Toggle("", isOn: $settings.autoCLIRefresh).switchStyle() }
+                Row(claudeLoginLabel) { ClaudeLoginButton() }
+                ClaudeLoginHint()
                 Row("ログイン時に起動") {
                     Toggle("", isOn: Binding(get: { login.enabled }, set: setLaunchAtLogin)).switchStyle()
                 }
@@ -257,6 +263,11 @@ private struct SettingsTab: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
+    }
+
+    private var claudeLoginLabel: String {
+        guard let e = store[.claude].snapshot?.loginExpiresAt else { return "Claude のログイン" }
+        return "Claude のログイン（\(Fmt.format(e, "M/d")) まで）"
     }
 
     private func setLaunchAtLogin(_ on: Bool) {
