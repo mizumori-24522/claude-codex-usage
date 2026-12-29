@@ -29,7 +29,7 @@ cd claude-codex-usage
 ./build.sh install
 ```
 
-`~/Applications/ClaudeCodexUsage.app` が作られて起動します。更新するときは `git pull` してから `./build.sh install` をもう一度実行します。
+「アプリケーション」フォルダ（`/Applications`）に `ClaudeCodexUsage.app` が入り、起動します。管理者でないユーザーの場合は、ホームの中の `~/Applications` に入ります。更新するときは `git pull` してから `./build.sh install` をもう一度実行します。
 
 ## パネル（使用量と設定）
 
@@ -125,7 +125,7 @@ build/ClaudeCodexUsage.app/Contents/MacOS/ClaudeCodexUsage --activity
 「ログイン時に起動」をオンにしている場合は、先にオフにしてから実行します。
 
 ```bash
-pkill -x ClaudeCodexUsage; rm -rf ~/Applications/ClaudeCodexUsage.app; defaults delete local.claudecodexusage
+pkill -x ClaudeCodexUsage; rm -rf /Applications/ClaudeCodexUsage.app ~/Applications/ClaudeCodexUsage.app; defaults delete local.claudecodexusage
 ```
 
 ## 参考
